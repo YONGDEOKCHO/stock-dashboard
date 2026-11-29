@@ -426,7 +426,7 @@
       const diff = m.prev ? m.last.v - m.prev.v : null;
       const dec = Math.abs(m.last.v) >= 1000 ? 0 : 2;
       return `<div class="macro-card"><div class="mn">${esc(m.name)}</div><div class="mv">${fmt(m.last.v, dec)}<span class="small muted"> ${esc(m.unit)}</span></div>
-        <div class="md">${esc(m.last.d)} 기준 · 직전 대비 <span class="${cls(diff)}">${fmtS(diff, dec)}</span></div><div class="canvas-box"><canvas data-macro="${esc(m.id)}"></canvas></div></div>`;
+        <div class="md">${esc(m.last.d)} 기준${m.stale ? ' <span class="badge">이전 수집값</span>' : ''} · 직전 대비 <span class="${cls(diff)}">${fmtS(diff, dec)}</span></div><div class="canvas-box"><canvas data-macro="${esc(m.id)}"></canvas></div></div>`;
     }).join('')}</div>`).join('');
     $$('canvas[data-macro]').forEach(cv => {
       const m = macroById[cv.dataset.macro];

@@ -241,10 +241,20 @@ const FRED = [
   ['위험지표', 'VIXCLS', 'VIX (FRED)', 'level', 'pt', 'D'],
   ['위험지표', 'DTWEXBGS', '달러인덱스 (Broad)', 'level', 'pt', 'D'],
 ];
+// FRED_API_KEY 가 있으면 공식 API(api.stlouisfed.org), 없으면 CSV 다운로드 사용
+// (GitHub Actions 서버에서는 CSV 주소가 응답하지 않는 경우가 있어 API 키 사용을 권장)
+async function fredRaw(id, start) {
+  const key = process.env.FRED_API_KEY;
+  if (key) {
+    const j = await get(`https://api.stlouisfed.org/fred/series/observations?series_id=${id}&api_key=${encodeURIComponent(key)}&file_type=json&observation_start=${start}`, { timeout: 40000 });
+    return (j.observations || []).filter(o => o.value !== '.').map(o => ({ d: o.date, v: +o.value }));
+  }
+  const csv = await get(`https://fred.stlouisfed.org/graph/fredgraph.csv?id=${id}&cosd=${start}`, { type: 'text', referer: 'https://fred.stlouisfed.org/', timeout: 40000 });
+  return csv.trim().split('\n').slice(1).map(l => l.split(',')).filter(([, v]) => v && v !== '.').map(([d, v]) => ({ d, v: +v }));
+}
 async function fredSeries([group, id, name, transform, unit, freq]) {
   const start = new Date(); start.setFullYear(start.getFullYear() - (freq === 'D' ? 2 : 5));
-  const csv = await get(`https://fred.stlouisfed.org/graph/fredgraph.csv?id=${id}&cosd=${start.toISOString().slice(0, 10)}`, { type: 'text', referer: 'https://fred.stlouisfed.org/' });
-  const raw = csv.trim().split('\n').slice(1).map(l => l.split(',')).filter(([, v]) => v && v !== '.').map(([d, v]) => ({ d, v: +v }));
+  const raw = await fredRaw(id, start.toISOString().slice(0, 10));
   let pts = raw;
   if (transform === 'yoy') pts = raw.map((p, i) => { const base = raw.find(q => q.d === shiftYear(p.d)); return base ? { d: p.d, v: (p.v / base.v - 1) * 100 } : null; }).filter(Boolean);
   if (transform === 'mom') pts = raw.slice(1).map((p, i) => ({ d: p.d, v: (p.v / raw[i].v - 1) * 100 }));
@@ -375,7 +385,10 @@ async function readJson(file, fallback) { try { return JSON.parse(await fs.readF
 
 async function main() {
   await fs.mkdir(OUT, { recursive: true });
-  const prev = await readJson(path.join(OUT, 'latest.json'), {});
+  let prev = await readJson(path.join(OUT, 'latest.json'), null);
+  // GitHub Actions 처럼 로컬에 이전 데이터가 없으면 배포된 사이트에서 가져옴
+  if (!prev && process.env.PREV_DATA_URL) prev = await safe('이전 데이터', () => get(process.env.PREV_DATA_URL, { timeout: 30000 }));
+  prev ||= {};
   console.log('[1/8] 지수');
   const domestic = (await mapLimit(DOMESTIC_INDICES, 3, i => safe(`지수 ${i[0]}`, () => domesticIndex(i)))).filter(Boolean);
   const foreign = (await mapLimit(FOREIGN_INDICES, 4, i => safe(`해외지수 ${i[0]}`, () => foreignIndex(i)))).filter(Boolean);
@@ -412,7 +425,12 @@ async function main() {
   }
 
   console.log('[6/8] 거시지표(FRED)');
-  const macro = (await mapLimit(FRED, 4, s => safe(`FRED ${s[1]}`, () => fredSeries(s)))).filter(Boolean);
+  const prevMacro = Object.fromEntries((prev.macro || []).map(m => [m.id, m]));
+  const macro = (await mapLimit(FRED, 3, async s => {
+    const fresh = await safe(`FRED ${s[1]}`, () => fredSeries(s));
+    if (fresh) return fresh;
+    return prevMacro[s[1]] ? { ...prevMacro[s[1]], stale: true } : null; // 실패 시 직전 값 유지
+  })).filter(Boolean);
 
   console.log('[7/8] 일정');
   const cal = await safe('일정', () => calendar(prev.calendar?.events, watch), prev.calendar || { events: [] });

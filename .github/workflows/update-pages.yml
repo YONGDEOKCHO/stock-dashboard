@@ -31,6 +31,11 @@ jobs:
           node-version: 22
       - name: Collect data
         run: node scripts/update.mjs
+        env:
+          # 저장소 Settings → Secrets and variables → Actions 에 FRED_API_KEY 등록 (무료)
+          FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
+          # 수집 실패 시 직전 값을 유지하기 위해 배포된 사이트의 데이터를 참고
+          PREV_DATA_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/data/latest.json
       # 누적이 필요한 수급 기록(작은 파일)만 저장소에 저장. latest.* 는 배포에만 사용
       - name: Commit flow history
         run: |
