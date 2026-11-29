@@ -8,6 +8,11 @@ on:
     - cron: '0 22 * * *'        # 매일 07:00 KST
     # - cron: '0 0-7 * * 1-5'   # 평일 09:00~16:00 KST 매시간 (원하면 앞의 # 제거)
   workflow_dispatch: {}
+  # 코드 수정을 올리면 바로 반영 (봇이 저장하는 수급 기록 변경은 제외)
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'public/data/**'
 
 permissions:
   contents: write
