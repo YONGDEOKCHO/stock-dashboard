@@ -49,6 +49,13 @@ h3 { margin: 0 0 12px; font-size: 14px; font-weight: 600; color: #cfd5e1; }
 .brief-grid { grid-template-columns: 1.4fr 1fr 1fr; }
 .nodata { padding: 40px; text-align: center; color: var(--muted); }
 
+.src { font-size: 11.5px; font-weight: 400; color: var(--faint); margin-left: 6px; white-space: nowrap; letter-spacing: 0; }
+.src:hover { color: var(--accent); text-decoration: underline; }
+.sec-title .src, h3 .src { font-size: 12px; }
+a.heat { display: block; }
+a.heat:hover { outline: 2px solid rgba(255, 255, 255, .5); }
+.mini-row a.n:hover { color: var(--accent); }
+.leader-block a:hover { color: var(--accent); }
 .up { color: var(--up); } .down { color: var(--down); } .flat { color: var(--flat); }
 .muted { color: var(--muted); }
 .small { font-size: 12px; }

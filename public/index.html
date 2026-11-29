@@ -45,20 +45,20 @@
         <div class="card" id="sentiment"></div>
         <div class="card" id="today-events"></div>
       </div>
-      <h2 class="sec-title">국내 지수</h2>
+      <h2 class="sec-title">국내 지수 <a class="src" href="https://m.stock.naver.com/domestic/index/KOSPI/total" target="_blank" rel="noopener">네이버 증권 ↗</a></h2>
       <div class="tiles tiles-lg" id="dom-indices"></div>
-      <h2 class="sec-title">해외 지수</h2>
+      <h2 class="sec-title">해외 지수 <a class="src" href="https://m.stock.naver.com/worldstock/" target="_blank" rel="noopener">네이버 해외증시 ↗</a></h2>
       <div class="tiles" id="for-indices"></div>
       <div class="grid three">
-        <div class="card"><h3>환율</h3><div class="mini-list" id="fx"></div></div>
-        <div class="card"><h3>금리 · 채권</h3><div class="mini-list" id="bonds"></div></div>
-        <div class="card"><h3>원자재</h3><div class="mini-list" id="commodities"></div></div>
+        <div class="card"><h3>환율 <a class="src" href="https://m.stock.naver.com/marketindex/exchange/FX_USDKRW" target="_blank" rel="noopener">네이버 환율 ↗</a></h3><div class="mini-list" id="fx"></div></div>
+        <div class="card"><h3>금리 · 채권 <a class="src" href="https://m.stock.naver.com/marketindex/bond/KR10YT=RR" target="_blank" rel="noopener">네이버 채권 ↗</a></h3><div class="mini-list" id="bonds"></div></div>
+        <div class="card"><h3>원자재 <a class="src" href="https://m.stock.naver.com/marketindex/energy/CLcv1" target="_blank" rel="noopener">네이버 원자재 ↗</a></h3><div class="mini-list" id="commodities"></div></div>
       </div>
     </section>
 
     <!-- 차트 분석 -->
     <section id="chart">
-      <h2 class="sec-title">차트 분석 <span class="hint">이동평균 · 볼린저밴드 · 거래량 · RSI · 스토캐스틱 · MACD</span></h2>
+      <h2 class="sec-title">차트 분석 <span class="hint">일봉: 네이버 증권 · 이동평균 · 볼린저밴드 · RSI · 스토캐스틱 · MACD: 자체 계산</span> <span id="chart-src"></span></h2>
       <div class="card">
         <div class="chart-toolbar">
           <select id="chart-symbol"></select>
@@ -88,7 +88,7 @@
 
     <!-- 수급 -->
     <section id="flow">
-      <h2 class="sec-title">투자자별 수급 · 시장 폭 <span class="hint">단위: 억원</span></h2>
+      <h2 class="sec-title">투자자별 수급 · 시장 폭 <span class="hint">단위: 억원</span> <a class="src" href="https://m.stock.naver.com/domestic/index/KOSPI/total" target="_blank" rel="noopener">네이버 코스피 ↗</a> <a class="src" href="https://m.stock.naver.com/domestic/index/KOSDAQ/total" target="_blank" rel="noopener">네이버 코스닥 ↗</a></h2>
       <div class="grid two">
         <div class="card"><h3>오늘의 투자자별 순매수</h3><div class="canvas-box h220"><canvas id="flow-today"></canvas></div><div id="program" class="kv-row"></div></div>
         <div class="card"><h3>상승 · 하락 종목 수 (시장 폭)</h3><div id="breadth"></div></div>
@@ -102,17 +102,17 @@
 
     <!-- 업종·테마 -->
     <section id="sector">
-      <h2 class="sec-title">업종 히트맵 <span class="hint">네이버 업종 분류 · 등락률 순</span></h2>
+      <h2 class="sec-title">업종 히트맵 <span class="hint">네이버 업종 분류 · 등락률 순 · 칸을 누르면 업종 상세로 이동</span> <a class="src" href="https://finance.naver.com/sise/sise_group.naver?type=upjong" target="_blank" rel="noopener">네이버 업종별 시세 ↗</a></h2>
       <div class="card"><div class="heatmap" id="heatmap"></div></div>
       <div class="grid two">
-        <div class="card"><h3>강세 · 약세 업종 주도주</h3><div id="ind-leaders"></div></div>
-        <div class="card"><h3>테마 등락 <span class="hint" id="theme-count"></span></h3><div id="themes"></div></div>
+        <div class="card"><h3>강세 · 약세 업종 주도주 <a class="src" href="https://finance.naver.com/sise/sise_group.naver?type=upjong" target="_blank" rel="noopener">네이버 업종 ↗</a></h3><div id="ind-leaders"></div></div>
+        <div class="card"><h3>테마 등락 <span class="hint" id="theme-count"></span> <a class="src" href="https://finance.naver.com/sise/theme.naver" target="_blank" rel="noopener">네이버 테마별 시세 ↗</a></h3><div id="themes"></div></div>
       </div>
     </section>
 
     <!-- 순위 -->
     <section id="rank">
-      <h2 class="sec-title">종목 순위</h2>
+      <h2 class="sec-title">종목 순위 <span id="rank-src"></span></h2>
       <div class="card">
         <div class="chart-toolbar">
           <div class="seg" id="rank-mkt"><button data-m="KOSPI" class="on">코스피</button><button data-m="KOSDAQ">코스닥</button></div>
@@ -124,30 +124,30 @@
 
     <!-- 관심종목 -->
     <section id="watch">
-      <h2 class="sec-title">관심종목 밸류에이션 · 기술적 시그널 <span class="hint">행을 클릭하면 상세 정보 · 열 제목을 클릭하면 정렬</span></h2>
+      <h2 class="sec-title">관심종목 밸류에이션 · 기술적 시그널 <span class="hint">행을 클릭하면 상세 정보 · 열 제목을 클릭하면 정렬 · 시세·재무·목표가: 네이버 증권 · RSI·MACD·시그널: 자체 계산</span> <a class="src" href="https://m.stock.naver.com/domestic/stock/005930/total" target="_blank" rel="noopener">네이버 종목정보 ↗</a></h2>
       <div class="card">
         <div class="table-wrap"><table class="tbl sortable" id="watch-table"></table></div>
       </div>
       <div class="card" id="stock-detail" hidden></div>
       <div class="card">
-        <h3>미국 주요 종목</h3>
+        <h3>미국 주요 종목 <a class="src" href="https://m.stock.naver.com/worldstock/" target="_blank" rel="noopener">네이버 해외주식 ↗</a></h3>
         <div class="tiles" id="us-stocks"></div>
       </div>
     </section>
 
     <!-- 거시지표 -->
     <section id="macro">
-      <h2 class="sec-title">거시경제 지표 <span class="hint">월간·주간 지표 포함 (출처: FRED)</span></h2>
+      <h2 class="sec-title">거시경제 지표 <span class="hint">월간·주간 지표 · 카드마다 원본 링크</span> <a class="src" href="https://fred.stlouisfed.org/" target="_blank" rel="noopener">FRED 세인트루이스 연준 ↗</a></h2>
       <div class="grid two">
-        <div class="card"><h3>국채 수익률 곡선</h3><div class="canvas-box h220"><canvas id="yield-curve"></canvas></div></div>
-        <div class="card"><h3>금리 스프레드</h3><div id="spreads"></div></div>
+        <div class="card"><h3>국채 수익률 곡선 <a class="src" href="https://m.stock.naver.com/marketindex/bond/KR10YT=RR" target="_blank" rel="noopener">네이버 채권 ↗</a></h3><div class="canvas-box h220"><canvas id="yield-curve"></canvas></div></div>
+        <div class="card"><h3>금리 스프레드 <span class="hint">국채 금리로 자체 계산</span> <a class="src" href="https://fred.stlouisfed.org/series/BAMLH0A0HYM2" target="_blank" rel="noopener">FRED 하이일드 ↗</a></h3><div id="spreads"></div></div>
       </div>
       <div id="macro-groups"></div>
     </section>
 
     <!-- 뉴스 -->
     <section id="news">
-      <h2 class="sec-title">뉴스</h2>
+      <h2 class="sec-title">뉴스 <span id="news-src"></span></h2>
       <div class="card">
         <div class="tabs" id="news-tabs">
           <button data-tab="main" class="on">주요뉴스</button>
@@ -164,7 +164,7 @@
 
     <!-- 일정 -->
     <section id="calendar">
-      <h2 class="sec-title">증시 일정 달력 <span class="hint">경제지표 발표 · 실적발표 · 배당락 · 만기일 (시간은 한국시간)</span></h2>
+      <h2 class="sec-title">증시 일정 달력 <span class="hint">경제지표 발표 · 실적발표 · 배당락 · 만기일 (시간은 한국시간) · 만기일·휴장일: 규칙으로 자체 계산</span> <a class="src" href="https://www.nasdaq.com/market-activity/economic-calendar" target="_blank" rel="noopener">Nasdaq 경제일정 ↗</a> <a class="src" href="https://www.nasdaq.com/market-activity/earnings" target="_blank" rel="noopener">Nasdaq 실적 ↗</a> <a class="src" href="https://www.nasdaq.com/market-activity/dividends" target="_blank" rel="noopener">Nasdaq 배당 ↗</a></h2>
       <div class="card">
         <div class="cal-head">
           <button class="icon-btn" id="cal-prev">‹</button>
@@ -180,7 +180,7 @@
     </section>
 
     <footer class="foot">
-      데이터 출처: 네이버 증권(Npay 증권) · FRED(세인트루이스 연준) · Nasdaq 일정 · 시장 심리 온도는 자체 산출한 참고 지표이며 투자 권유가 아닙니다.
+      데이터 출처: <a class="src" href="https://m.stock.naver.com/" target="_blank" rel="noopener">네이버 증권(Npay 증권) ↗</a> · <a class="src" href="https://fred.stlouisfed.org/" target="_blank" rel="noopener">FRED (세인트루이스 연준) ↗</a> · <a class="src" href="https://www.nasdaq.com/market-activity/economic-calendar" target="_blank" rel="noopener">Nasdaq 일정 ↗</a><br>차트 라이브러리: <a class="src" href="https://github.com/tradingview/lightweight-charts" target="_blank" rel="noopener">TradingView Lightweight Charts ↗</a> · <a class="src" href="https://www.chartjs.org/" target="_blank" rel="noopener">Chart.js ↗</a><br>기술적 지표·시장 심리 온도·스프레드·만기일은 자체 계산한 참고 정보이며 투자 권유가 아닙니다.
       <div id="errors"></div>
     </footer>
   </main>

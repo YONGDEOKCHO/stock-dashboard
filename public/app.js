@@ -14,6 +14,17 @@
   const decode = s => { decoder.innerHTML = s ?? ''; return decoder.value; };
   const txt = s => esc(decode(s));
   const safeUrl = u => (/^https:\/\//.test(u || '') ? u : '#');
+  // 출처 링크
+  const src = (u, l = '출처') => `<a class="src" href="${esc(safeUrl(u))}" target="_blank" rel="noopener">${esc(l)} ↗</a>`;
+  const naverIdx = id => (id.startsWith('.') ? `https://m.stock.naver.com/worldstock/index/${encodeURIComponent(id)}/total` : `https://m.stock.naver.com/domestic/index/${encodeURIComponent(id)}/total`);
+  const naverStock = code => `https://m.stock.naver.com/domestic/stock/${encodeURIComponent(code)}/total`;
+  const naverMkt = id => {
+    const c = /^FX_/.test(id) ? 'exchange' : ['USDJPY', 'EURUSD'].includes(id) ? 'exchangeWorld' : /YT=RR$/.test(id) ? 'bond' : /^(CL|LCO|NG)/.test(id) ? 'energy' : /^(GC|SI|HG)/.test(id) ? 'metals' : 'agricultural';
+    return `https://m.stock.naver.com/marketindex/${c}/${encodeURIComponent(id)}`;
+  };
+  const naverGroup = (kind, no) => `https://finance.naver.com/sise/sise_group_detail.naver?type=${kind === 'theme' ? 'theme' : 'upjong'}&no=${encodeURIComponent(no)}`;
+  const fredUrl = id => `https://fred.stlouisfed.org/series/${encodeURIComponent(id)}`;
+  const noLink = fn => e => { if (!e.target.closest('a')) fn(e); };
   const isNum = v => typeof v === 'number' && isFinite(v);
   const fmt = (v, d = 2) => (isNum(v) ? v.toLocaleString('ko-KR', { minimumFractionDigits: d, maximumFractionDigits: d }) : '-');
   const fmtS = (v, d = 2) => (isNum(v) ? (v > 0 ? '+' : '') + fmt(v, d) : '-');
@@ -127,7 +138,7 @@
     ];
     const ka = analyze(k?.hist);
     if (ka) items.push(li('코스피 추세', `20일선 ${fmt(ka.ma20)} 대비 <span class="${cls(ka.close - ka.ma20)}">${pct((ka.close / ka.ma20 - 1) * 100)}</span> · RSI ${fmt(ka.rsi, 1)} · MACD ${ka.macdUp ? '<span class="up">매수 신호</span>' : '<span class="down">매도 신호</span>'} ${signalChip(ka)}`));
-    $('#brief').innerHTML = `<h3>오늘의 시장 브리핑</h3><ul class="brief-list">${items.join('')}</ul>`;
+    $('#brief').innerHTML = `<h3>오늘의 시장 브리핑 <span class="hint">아래 지수·환율·수급 데이터 요약</span> ${src('https://m.stock.naver.com/', '네이버 증권')}</h3><ul class="brief-list">${items.join('')}</ul>`;
   }
 
   // 시장 심리 온도 (0=극단적 공포, 100=극단적 탐욕) – 자체 산출 참고 지표
@@ -141,7 +152,7 @@
     const usd = mk.FX_USDKRW?.hist; if (usd?.length > 20) { const d = (usd.at(-1).c / usd.at(-21).c - 1) * 100; f.push(['원/달러 20일 변화', pct(d), clamp(50 - d * 12)]); }
     const score = f.length ? Math.round(f.reduce((s, x) => s + x[2], 0) / f.length) : null;
     const label = score == null ? '-' : score < 20 ? '극단적 공포' : score < 40 ? '공포' : score < 60 ? '중립' : score < 80 ? '탐욕' : '극단적 탐욕';
-    $('#sentiment').innerHTML = `<h3>시장 심리 온도 <span class="hint">자체 산출 참고치</span></h3>
+    $('#sentiment').innerHTML = `<h3>시장 심리 온도 <span class="hint">자체 계산 참고치</span> ${src(naverIdx('.VIX'), 'VIX')} ${src(fredUrl('BAMLH0A0HYM2'), '하이일드')}</h3>
       <div class="gauge-value">${score ?? '-'} <span style="font-size:15px;font-weight:600" class="${score >= 60 ? 'up' : score < 40 ? 'down' : 'flat'}">${label}</span></div>
       <div class="gauge"><div class="needle" style="left:${score ?? 50}%"></div></div>
       <div class="gauge-scale"><span>공포</span><span>중립</span><span>탐욕</span></div>
@@ -158,7 +169,7 @@
     }
     const meta = big && x.tradingValue ? `<div class="meta"><span>거래대금</span><span>${esc(x.tradingValue)}</span></div>` : x.nation ? `<div class="meta"><span>${esc(x.nation)}</span><span>${esc(String(x.time || '').slice(0, 10))}</span></div>` : '';
     return `<div class="tile" data-sym="${esc(onclick || '')}">
-      <div class="name"><span>${esc(x.name)}</span><span>${x.status === 'OPEN' ? '장중' : ''}</span></div>
+      <div class="name"><span>${esc(x.name)}</span><span>${x.status === 'OPEN' ? '장중 ' : ''}${src(naverIdx(x.id), '네이버')}</span></div>
       <div class="price">${fmt(x.price, decOf(x.price))}</div>
       <div class="chg ${cls(x.pct)}">${arrow(x.pct)} ${fmt(Math.abs(x.change ?? NaN), 2)} (${pct(x.pct)})</div>
       ${spark(hist, 200, big ? 54 : 38)}${range}${meta}</div>`;
@@ -166,10 +177,10 @@
   function renderIndices() {
     $('#dom-indices').innerHTML = D.indices.domestic.map(x => tile(x, { big: true, onclick: 'idx:' + x.id })).join('');
     $('#for-indices').innerHTML = D.indices.foreign.map(x => tile(x, { onclick: 'idx:' + x.id })).join('');
-    $$('.tile[data-sym]').forEach(t => t.addEventListener('click', () => { if (t.dataset.sym) { selectChart(t.dataset.sym); location.hash = '#chart'; } }));
+    $$('.tile[data-sym]').forEach(t => t.addEventListener('click', noLink(() => { if (t.dataset.sym) { selectChart(t.dataset.sym); location.hash = '#chart'; } })));
   }
   function renderMiniList(el, list, d) {
-    el.innerHTML = list.map(x => `<div class="mini-row"><span class="n">${esc(x.name)}</span><span class="p">${fmt(x.price, d ?? decOf(x.price))}</span><span class="c ${cls(x.pct)}">${arrow(x.pct)} ${pct(x.pct)}</span><span>${spark(x.hist.map(p => p.c), 80, 22)}</span></div>`).join('') || '<div class="empty">데이터 없음</div>';
+    el.innerHTML = list.map(x => `<div class="mini-row"><a class="n" href="${esc(naverMkt(x.id))}" target="_blank" rel="noopener" title="네이버 증권에서 보기">${esc(x.name)} <span class="src">↗</span></a><span class="p">${fmt(x.price, d ?? decOf(x.price))}</span><span class="c ${cls(x.pct)}">${arrow(x.pct)} ${pct(x.pct)}</span><span>${spark(x.hist.map(p => p.c), 80, 22)}</span></div>`).join('') || '<div class="empty">데이터 없음</div>';
   }
 
   function renderTodayEvents() {
@@ -232,6 +243,8 @@
       if (state.ov.has('bb')) { addLine(main, ser.bb.up, '#7dd3fc', '볼린저(20,2)', { lineStyle: 2 }); addLine(main, ser.bb.dn, '#7dd3fc', '', { lineStyle: 2 }); }
     }
     $('#chart-legend').innerHTML = `<b>${esc(src.name)}</b> ${legend.join(' ')}`;
+    const origin = src.stock ? naverStock(src.stock.code) : naverIdx(src.key.slice(4));
+    $('#chart-src').innerHTML = `<a class="src" href="${esc(origin)}" target="_blank" rel="noopener">${esc(src.name)} 원본 차트 ↗</a>`;
 
     const sub = LC.createChart($('#chart-osc-pane'), { ...base, timeScale: { ...base.timeScale, visible: false } });
     const mac = LC.createChart($('#chart-macd'), base);
@@ -319,20 +332,23 @@
   const heat = p => { const a = Math.min(Math.abs(p || 0) / 6, 1); return p > 0 ? `rgba(240,68,82,${0.18 + 0.72 * a})` : p < 0 ? `rgba(52,133,250,${0.18 + 0.72 * a})` : 'rgba(120,130,150,.25)'; };
   function renderSectors() {
     const ind = [...D.industries].sort((a, b) => b.pct - a.pct);
-    $('#heatmap').innerHTML = ind.map(g => `<div class="heat" style="background:${heat(g.pct)}" title="${esc(g.name)} · 상승 ${g.rise} / 하락 ${g.fall} / 보합 ${g.steady}${g.leaders?.length ? '\n' + g.leaders.map(l => `${l.name} ${pct(l.pct)}`).join('\n') : ''}">
-      <div class="hn">${esc(g.name)}</div><div class="hp">${pct(g.pct)}</div><div class="hc">▲${g.rise} ▼${g.fall}</div></div>`).join('');
-    const block = g => `<div class="leader-block"><div class="ln"><span>${esc(g.name)}</span><span class="${cls(g.pct)}">${pct(g.pct)}</span></div><div class="ls">${(g.leaders || []).map(l => `${esc(l.name)} <span class="${cls(l.pct)}">${pct(l.pct)}</span>`).join(' · ') || '-'}</div></div>`;
-    $('#ind-leaders').innerHTML = `<div class="col2"><div><div class="col-title">강세 업종 TOP 5</div>${ind.slice(0, 5).map(block).join('')}</div><div><div class="col-title">약세 업종 TOP 5</div>${ind.slice(-5).reverse().map(block).join('')}</div></div>`;
+    $('#heatmap').innerHTML = ind.map(g => `<a class="heat" href="${esc(naverGroup('industry', g.no))}" target="_blank" rel="noopener" style="background:${heat(g.pct)}" title="${esc(g.name)} · 상승 ${g.rise} / 하락 ${g.fall} / 보합 ${g.steady}${g.leaders?.length ? '\n' + g.leaders.map(l => `${l.name} ${pct(l.pct)}`).join('\n') : ''}\n(클릭: 네이버 업종 상세)">
+      <div class="hn">${esc(g.name)}</div><div class="hp">${pct(g.pct)}</div><div class="hc">▲${g.rise} ▼${g.fall}</div></a>`).join('');
+    const block = kind => g => `<div class="leader-block"><div class="ln"><a href="${esc(naverGroup(kind, g.no))}" target="_blank" rel="noopener">${esc(g.name)} <span class="src">↗</span></a><span class="${cls(g.pct)}">${pct(g.pct)}</span></div><div class="ls">${(g.leaders || []).map(l => `<a href="${esc(naverStock(l.code))}" target="_blank" rel="noopener">${esc(l.name)}</a> <span class="${cls(l.pct)}">${pct(l.pct)}</span>`).join(' · ') || '-'}</div></div>`;
+    $('#ind-leaders').innerHTML = `<div class="col2"><div><div class="col-title">강세 업종 TOP 5</div>${ind.slice(0, 5).map(block('industry')).join('')}</div><div><div class="col-title">약세 업종 TOP 5</div>${ind.slice(-5).reverse().map(block('industry')).join('')}</div></div>`;
     const th = [...D.themes].sort((a, b) => b.pct - a.pct);
     $('#theme-count').textContent = `전체 ${th.length}개 테마`;
-    $('#themes').innerHTML = `<div class="col2"><div><div class="col-title">상승 테마 TOP 8</div>${th.slice(0, 8).map(block).join('')}</div><div><div class="col-title">하락 테마 TOP 5</div>${th.slice(-5).reverse().map(block).join('')}</div></div>`;
+    $('#themes').innerHTML = `<div class="col2"><div><div class="col-title">상승 테마 TOP 8</div>${th.slice(0, 8).map(block('theme')).join('')}</div><div><div class="col-title">하락 테마 TOP 5</div>${th.slice(-5).reverse().map(block('theme')).join('')}</div></div>`;
   }
 
   // ---------- 순위 ----------
   function renderRank() {
     const st = { m: 'KOSPI', t: 'mcap' };
+    const RANK_SRC = { mcap: ['sise_market_sum', '시가총액'], up: ['sise_rise', '상승'], down: ['sise_fall', '하락'], volume: ['sise_quant', '거래량'], value: ['sise_quant', '거래상위'] };
     const draw = () => {
       const list = D.rankings?.[st.m]?.[st.t] || [];
+      const [page, label] = RANK_SRC[st.t];
+      $('#rank-src').innerHTML = src(`https://finance.naver.com/sise/${page}.naver?sosok=${st.m === 'KOSDAQ' ? 1 : 0}`, `네이버 ${st.m === 'KOSDAQ' ? '코스닥' : '코스피'} ${label}`);
       $('#rank-table').innerHTML = `<thead><tr><th class="l">#</th><th class="l">종목명</th><th>현재가</th><th>전일비</th><th>등락률</th><th>거래량</th><th>거래대금</th><th>시가총액</th></tr></thead><tbody>${list.map((s, i) => `<tr><td class="rank-no">${i + 1}</td><td class="l"><a href="https://m.stock.naver.com/domestic/stock/${esc(s.code)}/total" target="_blank" rel="noopener">${esc(s.name)}</a> <span class="muted small">${esc(s.code)}</span></td><td>${fmt(s.price, 0)}</td><td class="${cls(s.change)}">${arrow(s.change)} ${fmt(Math.abs(s.change ?? NaN), 0)}</td><td class="${cls(s.pct)}">${pct(s.pct)}${s.limit ? ' <span class="signal ' + (s.pct > 0 ? 'buy' : 'sell') + '">' + (s.pct > 0 ? '상한' : '하한') + '</span>' : ''}</td><td>${fmt(s.volume, 0)}</td><td>${esc(s.value || '-')}</td><td>${esc(s.mcap || '-')}</td></tr>`).join('') || '<tr><td colspan="8" class="empty">데이터 없음</td></tr>'}</tbody>`;
     };
     $$('#rank-mkt button').forEach(b => b.addEventListener('click', () => { $$('#rank-mkt button').forEach(x => x.classList.toggle('on', x === b)); st.m = b.dataset.m; draw(); }));
@@ -350,7 +366,7 @@
       return { s, a, pos, upside, f };
     });
     const cols = [
-      ['종목', r => r.s.name, r => `<b>${esc(r.s.name)}</b> <span class="muted small">${esc(r.s.code)}</span>`, 'l'],
+      ['종목', r => r.s.name, r => `<b>${esc(r.s.name)}</b> <span class="muted small">${esc(r.s.code)}</span> ${src(naverStock(r.s.code), '')}`, 'l'],
       ['현재가', r => r.s.price, r => fmt(r.s.price, 0)],
       ['등락률', r => r.s.pct, r => `<span class="${cls(r.s.pct)}">${pct(r.s.pct)}</span>`],
       ['시가총액', r => parseKrw(r.s.info.mcap), r => esc(r.s.info.mcap ? r.s.info.mcap + '원' : '-')],
@@ -377,7 +393,7 @@
       $('#watch-table').innerHTML = `<thead><tr>${cols.map((c, i) => `<th class="${c[3] || ''} ${i === st.col ? 'sorted' + (st.asc ? ' asc' : '') : ''}" data-i="${i}">${c[0]}</th>`).join('')}</tr></thead>
         <tbody>${sorted.map(r => `<tr class="clickable" data-code="${esc(r.s.code)}">${cols.map(c => `<td class="${c[3] || ''}">${c[2](r)}</td>`).join('')}</tr>`).join('')}</tbody>`;
       $$('#watch-table th').forEach(th => th.addEventListener('click', () => { const i = +th.dataset.i; st.asc = st.col === i ? !st.asc : false; st.col = i; draw(); }));
-      $$('#watch-table tbody tr').forEach(tr => tr.addEventListener('click', () => { $$('#watch-table tr.sel').forEach(x => x.classList.remove('sel')); tr.classList.add('sel'); showDetail(tr.dataset.code); }));
+      $$('#watch-table tbody tr').forEach(tr => tr.addEventListener('click', noLink(() => { $$('#watch-table tr.sel').forEach(x => x.classList.remove('sel')); tr.classList.add('sel'); showDetail(tr.dataset.code); })));
     };
     draw();
     $('#us-stocks').innerHTML = D.us.map(s => `<a class="tile" href="https://m.stock.naver.com/worldstock/stock/${esc(s.code)}/total" target="_blank" rel="noopener"><div class="name"><span>${esc(s.name)}</span><span>${esc(s.symbol)}</span></div><div class="price">$${fmt(s.price)}</div><div class="chg ${cls(s.pct)}">${arrow(s.pct)} ${fmt(Math.abs(s.change ?? NaN))} (${pct(s.pct)})</div></a>`).join('');
@@ -389,7 +405,7 @@
     const s = D.watch.find(x => x.code === code); if (!s) return;
     const el = $('#stock-detail'); el.hidden = false;
     const f = s.finance;
-    const finTable = f ? `<div class="table-wrap"><table class="tbl"><thead><tr><th class="l">분기 실적 (억원, %)</th>${f.cols.map(c => `<th>${esc(c.title)}${c.consensus ? ' <span class="badge">예상</span>' : ''}</th>`).join('')}</tr></thead><tbody>${f.rows.map(r => `<tr><td class="l">${esc(r.title)}</td>${r.values.map(v => { const n = parseFloat(String(v ?? '').replace(/,/g, '')); return `<td class="${/이익|EPS|ROE/.test(r.title) && n < 0 ? 'down' : ''}">${esc(v ?? '-')}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div>` : '<div class="muted">재무 데이터 없음</div>';
+    const finTable = f ? `<div class="small" style="margin-bottom:6px">${src(`https://m.stock.naver.com/domestic/stock/${encodeURIComponent(s.code)}/finance/quarter`, '네이버 분기 재무')} ${src(`https://finance.naver.com/research/company_list.naver?searchType=itemCode&itemCode=${encodeURIComponent(s.code)}`, '네이버 종목 리포트')} ${src(`https://m.stock.naver.com/domestic/stock/${encodeURIComponent(s.code)}/news`, '네이버 종목 뉴스')}</div><div class="table-wrap"><table class="tbl"><thead><tr><th class="l">분기 실적 (억원, %)</th>${f.cols.map(c => `<th>${esc(c.title)}${c.consensus ? ' <span class="badge">예상</span>' : ''}</th>`).join('')}</tr></thead><tbody>${f.rows.map(r => `<tr><td class="l">${esc(r.title)}</td>${r.values.map(v => { const n = parseFloat(String(v ?? '').replace(/,/g, '')); return `<td class="${/이익|EPS|ROE/.test(r.title) && n < 0 ? 'down' : ''}">${esc(v ?? '-')}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div>` : '<div class="muted">재무 데이터 없음</div>';
     const flows = s.flows?.length ? `<table class="tbl"><thead><tr><th class="l">일자</th><th>종가</th><th>외국인</th><th>기관</th><th>개인</th><th>외인보유</th></tr></thead><tbody>${s.flows.map(x => `<tr><td class="l">${esc(x.date)}</td><td>${fmt(x.close, 0)}</td><td class="${cls(x.foreign)}">${fmtS(x.foreign, 0)}</td><td class="${cls(x.institution)}">${fmtS(x.institution, 0)}</td><td class="${cls(x.individual)}">${fmtS(x.individual, 0)}</td><td>${fmt(x.foreignHold)}%</td></tr>`).join('')}</tbody></table>` : '';
     el.innerHTML = `<div class="detail-head"><div><h3 style="margin:0">${esc(s.name)} <span class="muted small">${esc(s.code)} · ${esc(s.market)}</span></h3>
       <div class="small muted">EPS ${fmt(s.info.eps, 0)}원 · BPS ${fmt(s.info.bps, 0)}원 · 주당배당금 ${fmt(s.info.dps, 0)}원 · 거래대금 ${esc(s.info.tradingValue || '-')}</div></div>
@@ -425,7 +441,7 @@
     $('#macro-groups').innerHTML = groups.map(g => `<div class="group-title">${esc(g)}</div><div class="macro-grid">${D.macro.filter(m => m.group === g).map(m => {
       const diff = m.prev ? m.last.v - m.prev.v : null;
       const dec = Math.abs(m.last.v) >= 1000 ? 0 : 2;
-      return `<div class="macro-card"><div class="mn">${esc(m.name)}</div><div class="mv">${fmt(m.last.v, dec)}<span class="small muted"> ${esc(m.unit)}</span></div>
+      return `<div class="macro-card"><div class="mn" style="display:flex;justify-content:space-between"><span>${esc(m.name)}</span>${src(fredUrl(m.id), 'FRED ' + m.id)}</div><div class="mv">${fmt(m.last.v, dec)}<span class="small muted"> ${esc(m.unit)}</span></div>
         <div class="md">${esc(m.last.d)} 기준${m.stale ? ' <span class="badge">이전 수집값</span>' : ''} · 직전 대비 <span class="${cls(diff)}">${fmtS(diff, dec)}</span></div><div class="canvas-box"><canvas data-macro="${esc(m.id)}"></canvas></div></div>`;
     }).join('')}</div>`).join('');
     $$('canvas[data-macro]').forEach(cv => {
@@ -452,7 +468,11 @@
       sub.innerHTML = list.map((n, i) => `<button data-i="${i}" class="${i === st.sub ? 'on' : ''}">${esc(n)}</button>`).join('');
       $$('button', sub).forEach(b => b.addEventListener('click', () => { st.sub = +b.dataset.i; drawSub(); draw(); }));
     };
+    const NEWS_SRC = { main: 'https://finance.naver.com/news/mainnews.naver', flash: 'https://finance.naver.com/news/news_list.naver?mode=LSS2D&section_id=101&section_id2=258', rank: 'https://finance.naver.com/news/news_list.naver?mode=RANK' };
     const draw = () => {
+      if (st.tab === 'stock') { const s = D.watch[st.sub]; $('#news-src').innerHTML = s ? src(`https://m.stock.naver.com/domestic/stock/${encodeURIComponent(s.code)}/news`, `네이버 ${s.name} 뉴스`) : ''; }
+      else if (st.tab === 'sector') { const sec = D.news.sectors[st.sub]; $('#news-src').innerHTML = `<span class="hint">대표 종목 뉴스 모음:</span> ` + (sec?.codes || []).map(c => src(`https://m.stock.naver.com/domestic/stock/${encodeURIComponent(c)}/news`, D.names[c] || c)).join(' '); }
+      else $('#news-src').innerHTML = src(NEWS_SRC[st.tab], '네이버 증권 뉴스');
       const q = st.q.trim().toLowerCase();
       const items = getItems().filter(n => !q || decode(n.title + ' ' + (n.summary || '')).toLowerCase().includes(q));
       $('#news-list').innerHTML = items.map(n => `<div class="news-item">${n.thumb ? `<img src="${esc(safeUrl(n.thumb))}" loading="lazy" alt="" onerror="this.remove()">` : ''}<div><a href="${esc(safeUrl(n.url))}" target="_blank" rel="noopener"><div class="nt">${n.code && D.names[n.code] && st.tab === 'sector' ? `<span class="stock-tag">${esc(D.names[n.code])}</span>` : ''}${txt(n.title)}</div></a><div class="ns">${txt(n.summary)}</div><div class="nm">${esc(n.press)} · ${esc(n.time)}</div></div></div>`).join('') || '<div class="empty">뉴스가 없습니다.</div>';
@@ -510,9 +530,17 @@
       evs = evs.slice().sort((a, b) => (a.time || '99').localeCompare(b.time || '99'));
       $('#cal-detail').innerHTML = `<h4>${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일 (${'일월화수목금토'[d.getUTCDay()]}) · ${evs.length}건</h4>` + (evs.map(e => `<div class="cd-item t-${esc(e.type)}">
         <div class="ct"><span class="badge">${esc(e.country)}</span>${e.imp === 2 ? '★ ' : ''}${esc(e.title)}</div>
-        <div class="cm">${esc(e.time || '시간 미정')}${e.orig && e.orig !== e.title ? ' · ' + esc(e.orig) : ''}${e.detail ? ' · ' + esc(e.detail) : ''}</div>
+        <div class="cm">${esc(e.time || '시간 미정')}${e.orig && e.orig !== e.title ? ' · ' + esc(e.orig) : ''}${e.detail ? ' · ' + esc(e.detail) : ''} · ${evSource(e)}</div>
         ${e.actual || e.consensus || e.previous ? `<div class="cv">${e.actual ? `<span>실제 <b>${esc(e.actual)}</b></span>` : ''}${e.consensus ? `<span>예상 ${esc(e.consensus)}</span>` : ''}${e.previous ? `<span class="muted">이전 ${esc(e.previous)}</span>` : ''}</div>` : ''}</div>`).join('') || '<div class="muted">선택한 조건의 일정이 없습니다.</div>');
     };
+    function evSource(e) {
+      if (e.type === 'econ' && e.source === 'nasdaq') return src(`https://www.nasdaq.com/market-activity/economic-calendar`, 'Nasdaq');
+      if (e.type === 'earnings' && e.symbol) return src(`https://www.nasdaq.com/market-activity/stocks/${encodeURIComponent(e.symbol.toLowerCase())}/earnings`, `Nasdaq ${e.symbol}`);
+      if (e.type === 'dividend' && e.symbol) return src(`https://www.nasdaq.com/market-activity/stocks/${encodeURIComponent(e.symbol.toLowerCase())}/dividend-history`, `Nasdaq ${e.symbol}`);
+      if (e.type === 'custom') return '<span class="muted">사용자 입력 (config.json)</span>';
+      if (e.type === 'derivative' || e.type === 'holiday' || e.type === 'dividend') return '<span class="muted">규칙으로 자체 계산</span>';
+      return '<span class="muted">네이버 증권</span>';
+    }
     $('#cal-prev').addEventListener('click', () => { st.m--; if (st.m < 0) { st.m = 11; st.y--; } draw(); });
     $('#cal-next').addEventListener('click', () => { st.m++; if (st.m > 11) { st.m = 0; st.y++; } draw(); });
     draw();

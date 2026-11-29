@@ -49,7 +49,15 @@ npm start          # http://localhost:8080 서버 + 매일 07:00 자동 갱신
 2. **서버 (VPS·클라우드)**: `npm start` 를 상시 실행하면 내장 스케줄러가 서버 시간대와 관계없이 KST 07:00에 갱신합니다. `pm2 start server.mjs --name dashboard` 처럼 프로세스 관리자와 함께 쓰는 것을 권장합니다.
 3. **GitHub Actions + Pages (무료)**: 저장소에 올리고 Settings → Pages → Source를 "GitHub Actions"로 바꾸면 매일 07:00 KST에 자동 수집하고 배포합니다. GitHub cron은 몇 분에서 수십 분까지 늦게 실행될 수 있습니다.
 
+### FRED API 키 (GitHub Actions 사용 시 필수)
+
+GitHub 서버에서는 FRED CSV 주소가 응답하지 않아 공식 API를 사용합니다.
+https://fredaccount.stlouisfed.org/apikeys 에서 무료 키를 받아 저장소 Settings → Secrets and variables → Actions 에 `FRED_API_KEY` 로 등록하세요.
+로컬에서는 키 없이도 동작합니다.
+
 ## 참고
+
+- 화면의 각 섹션·카드에 원본 출처 링크(↗)가 있습니다. "자체 계산" 표시 항목은 수집한 데이터로 직접 계산한 값입니다.
 
 - 네이버 증권의 비공식 내부 API를 사용합니다. 네이버가 구조를 바꾸면 일부 항목이 비어 보일 수 있고, 그 경우 화면 하단에 "수집 중 경고"가 표시됩니다.
 - 국내 개별 기업의 실적발표일은 공개 API가 없어 자동으로 넣지 못합니다. `customEvents` 에 직접 넣어 주세요.
