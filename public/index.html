@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>모닝 마켓 대시보드</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23161b26'/><path d='M5 22l7-7 5 5 10-11' stroke='%23f04452' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.6/dist/chart.umd.min.js"></script>
+  <script src="data/latest.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo">▲</span>
+      <div>
+        <h1>모닝 마켓 대시보드</h1>
+        <p class="sub" id="updated">-</p>
+      </div>
+    </div>
+    <nav class="nav" id="nav">
+      <a href="#overview">개요</a>
+      <a href="#chart">차트분석</a>
+      <a href="#flow">수급</a>
+      <a href="#sector">업종·테마</a>
+      <a href="#rank">순위</a>
+      <a href="#watch">관심종목</a>
+      <a href="#macro">거시지표</a>
+      <a href="#news">뉴스</a>
+      <a href="#calendar">일정</a>
+    </nav>
+  </header>
+
+  <main>
+    <div id="nodata" class="nodata" hidden>
+      데이터가 아직 없습니다. 터미널에서 <code>npm run update</code> 를 먼저 실행하세요.
+    </div>
+
+    <!-- 개요 -->
+    <section id="overview">
+      <div class="grid brief-grid">
+        <div class="card" id="brief"></div>
+        <div class="card" id="sentiment"></div>
+        <div class="card" id="today-events"></div>
+      </div>
+      <h2 class="sec-title">국내 지수</h2>
+      <div class="tiles tiles-lg" id="dom-indices"></div>
+      <h2 class="sec-title">해외 지수</h2>
+      <div class="tiles" id="for-indices"></div>
+      <div class="grid three">
+        <div class="card"><h3>환율</h3><div class="mini-list" id="fx"></div></div>
+        <div class="card"><h3>금리 · 채권</h3><div class="mini-list" id="bonds"></div></div>
+        <div class="card"><h3>원자재</h3><div class="mini-list" id="commodities"></div></div>
+      </div>
+    </section>
+
+    <!-- 차트 분석 -->
+    <section id="chart">
+      <h2 class="sec-title">차트 분석 <span class="hint">이동평균 · 볼린저밴드 · 거래량 · RSI · 스토캐스틱 · MACD</span></h2>
+      <div class="card">
+        <div class="chart-toolbar">
+          <select id="chart-symbol"></select>
+          <div class="seg" id="chart-period">
+            <button data-n="66">3개월</button><button data-n="130" class="on">6개월</button><button data-n="260">1년</button><button data-n="9999">전체</button>
+          </div>
+          <div class="seg toggles" id="chart-overlays">
+            <button data-k="ma5" class="on">MA5</button><button data-k="ma20" class="on">MA20</button><button data-k="ma60" class="on">MA60</button><button data-k="ma120">MA120</button><button data-k="bb">볼린저</button>
+          </div>
+          <div class="seg" id="chart-osc">
+            <button data-k="rsi" class="on">RSI</button><button data-k="stoch">스토캐스틱</button>
+          </div>
+        </div>
+        <div class="chart-wrap">
+          <div class="chart-main-col">
+            <div id="chart-legend" class="chart-legend"></div>
+            <div id="chart-main" class="chart-main"></div>
+            <div class="chart-label" id="osc-label">RSI (14)</div>
+            <div id="chart-osc-pane" class="chart-sub"></div>
+            <div class="chart-label">MACD (12, 26, 9)</div>
+            <div id="chart-macd" class="chart-sub"></div>
+          </div>
+          <aside class="chart-stats" id="chart-stats"></aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- 수급 -->
+    <section id="flow">
+      <h2 class="sec-title">투자자별 수급 · 시장 폭 <span class="hint">단위: 억원</span></h2>
+      <div class="grid two">
+        <div class="card"><h3>오늘의 투자자별 순매수</h3><div class="canvas-box h220"><canvas id="flow-today"></canvas></div><div id="program" class="kv-row"></div></div>
+        <div class="card"><h3>상승 · 하락 종목 수 (시장 폭)</h3><div id="breadth"></div></div>
+      </div>
+      <div class="card">
+        <h3>투자자별 순매수 추이 <span class="hint" id="flow-hist-hint"></span></h3>
+        <div class="seg" id="flow-mkt"><button data-m="KOSPI" class="on">코스피</button><button data-m="KOSDAQ">코스닥</button></div>
+        <div class="canvas-box h240"><canvas id="flow-hist"></canvas></div>
+      </div>
+    </section>
+
+    <!-- 업종·테마 -->
+    <section id="sector">
+      <h2 class="sec-title">업종 히트맵 <span class="hint">네이버 업종 분류 · 등락률 순</span></h2>
+      <div class="card"><div class="heatmap" id="heatmap"></div></div>
+      <div class="grid two">
+        <div class="card"><h3>강세 · 약세 업종 주도주</h3><div id="ind-leaders"></div></div>
+        <div class="card"><h3>테마 등락 <span class="hint" id="theme-count"></span></h3><div id="themes"></div></div>
+      </div>
+    </section>
+
+    <!-- 순위 -->
+    <section id="rank">
+      <h2 class="sec-title">종목 순위</h2>
+      <div class="card">
+        <div class="chart-toolbar">
+          <div class="seg" id="rank-mkt"><button data-m="KOSPI" class="on">코스피</button><button data-m="KOSDAQ">코스닥</button></div>
+          <div class="seg" id="rank-type"><button data-t="mcap" class="on">시가총액</button><button data-t="up">상승률</button><button data-t="down">하락률</button><button data-t="volume">거래량</button><button data-t="value">거래대금</button></div>
+        </div>
+        <div class="table-wrap"><table class="tbl" id="rank-table"></table></div>
+      </div>
+    </section>
+
+    <!-- 관심종목 -->
+    <section id="watch">
+      <h2 class="sec-title">관심종목 밸류에이션 · 기술적 시그널 <span class="hint">행을 클릭하면 상세 정보 · 열 제목을 클릭하면 정렬</span></h2>
+      <div class="card">
+        <div class="table-wrap"><table class="tbl sortable" id="watch-table"></table></div>
+      </div>
+      <div class="card" id="stock-detail" hidden></div>
+      <div class="card">
+        <h3>미국 주요 종목</h3>
+        <div class="tiles" id="us-stocks"></div>
+      </div>
+    </section>
+
+    <!-- 거시지표 -->
+    <section id="macro">
+      <h2 class="sec-title">거시경제 지표 <span class="hint">월간·주간 지표 포함 (출처: FRED)</span></h2>
+      <div class="grid two">
+        <div class="card"><h3>국채 수익률 곡선</h3><div class="canvas-box h220"><canvas id="yield-curve"></canvas></div></div>
+        <div class="card"><h3>금리 스프레드</h3><div id="spreads"></div></div>
+      </div>
+      <div id="macro-groups"></div>
+    </section>
+
+    <!-- 뉴스 -->
+    <section id="news">
+      <h2 class="sec-title">뉴스</h2>
+      <div class="card">
+        <div class="tabs" id="news-tabs">
+          <button data-tab="main" class="on">주요뉴스</button>
+          <button data-tab="flash">속보</button>
+          <button data-tab="rank">많이 본 뉴스</button>
+          <button data-tab="sector">섹터별</button>
+          <button data-tab="stock">종목별</button>
+          <input type="search" id="news-search" placeholder="뉴스 검색…">
+        </div>
+        <div class="chips" id="news-sub"></div>
+        <div class="news-list" id="news-list"></div>
+      </div>
+    </section>
+
+    <!-- 일정 -->
+    <section id="calendar">
+      <h2 class="sec-title">증시 일정 달력 <span class="hint">경제지표 발표 · 실적발표 · 배당락 · 만기일 (시간은 한국시간)</span></h2>
+      <div class="card">
+        <div class="cal-head">
+          <button class="icon-btn" id="cal-prev">‹</button>
+          <strong id="cal-title"></strong>
+          <button class="icon-btn" id="cal-next">›</button>
+          <div class="chips" id="cal-filters"></div>
+        </div>
+        <div class="cal-layout">
+          <div class="cal-grid" id="cal-grid"></div>
+          <aside class="cal-detail" id="cal-detail"></aside>
+        </div>
+      </div>
+    </section>
+
+    <footer class="foot">
+      데이터 출처: 네이버 증권(Npay 증권) · FRED(세인트루이스 연준) · Nasdaq 일정 · 시장 심리 온도는 자체 산출한 참고 지표이며 투자 권유가 아닙니다.
+      <div id="errors"></div>
+    </footer>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

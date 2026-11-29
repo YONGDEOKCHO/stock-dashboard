@@ -1,0 +1,15 @@
+{
+  "name": "korea-stock-morning-dashboard",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "네이버 증권 기반 아침 주식 대시보드 (매일 07:00 KST 자동 갱신)",
+  "scripts": {
+    "update": "node scripts/update.mjs",
+    "start": "node server.mjs",
+    "serve": "node server.mjs --no-schedule"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

@@ -1,0 +1,4 @@
+node_modules/
+update.log
+public/data/latest.js
+public/data/latest.json
