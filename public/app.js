@@ -177,7 +177,6 @@
   function renderIndices() {
     $('#dom-indices').innerHTML = D.indices.domestic.map(x => tile(x, { big: true, onclick: 'idx:' + x.id })).join('');
     $('#for-indices').innerHTML = D.indices.foreign.map(x => tile(x, { onclick: 'idx:' + x.id })).join('');
-    $$('.tile[data-sym]').forEach(t => t.addEventListener('click', noLink(() => { if (t.dataset.sym) { selectChart(t.dataset.sym); location.hash = '#chart'; } })));
   }
   function renderMiniList(el, list, d) {
     el.innerHTML = list.map(x => `<div class="mini-row"><a class="n" href="${esc(naverMkt(x.id))}" target="_blank" rel="noopener" title="네이버 증권에서 보기">${esc(x.name)} <span class="src">↗</span></a><span class="p">${fmt(x.price, d ?? decOf(x.price))}</span><span class="c ${cls(x.pct)}">${arrow(x.pct)} ${pct(x.pct)}</span><span>${spark(x.hist.map(p => p.c), 80, 22)}</span></div>`).join('') || '<div class="empty">데이터 없음</div>';
@@ -188,109 +187,6 @@
     const end = new Date(Date.now() + 9 * 3600e3 + 7 * 864e5).toISOString().slice(0, 10);
     const evs = (D.calendar?.events || []).filter(e => e.date >= today && e.date <= end && (e.imp === 2 || ['derivative', 'holiday', 'custom', 'meeting'].includes(e.type) || e.type === 'earnings' && (e.cap || 0) > 2e11 || e.country === '한국' && e.type === 'econ'));
     $('#today-events').innerHTML = `<h3>이번 주 핵심 일정 <a href="#calendar" class="hint">달력 보기 →</a></h3><div class="ev-mini">${evs.slice(0, 30).map(e => `<div><span class="t">${esc(e.date.slice(5).replace('-', '/'))} ${esc(e.time || '')}</span><span><span class="badge">${esc(e.country)}</span>${esc(e.title)}</span></div>`).join('') || '<div class="muted">예정된 주요 일정이 없습니다.</div>'}</div>`;
-  }
-
-  // ---------- 차트 분석 ----------
-  const chartSources = [
-    ...D.indices.domestic.map(x => ({ key: 'idx:' + x.id, label: `[지수] ${x.name}`, hist: x.hist, name: x.name, high52: x.high52, low52: x.low52 })),
-    ...D.indices.foreign.filter(x => x.hist?.length).map(x => ({ key: 'idx:' + x.id, label: `[해외] ${x.name}`, hist: x.hist, name: x.name })),
-    ...D.watch.map(s => ({ key: 'stk:' + s.code, label: `[종목] ${s.name} (${s.code})`, hist: s.hist, name: s.name, stock: s })),
-  ];
-  const state = { sym: 'idx:KOSPI', bars: 130, ov: new Set(['ma5', 'ma20', 'ma60']), osc: 'rsi' };
-  let charts = [];
-  $('#chart-symbol').innerHTML = chartSources.map(s => `<option value="${esc(s.key)}">${esc(s.label)}</option>`).join('');
-  $('#chart-symbol').addEventListener('change', e => selectChart(e.target.value));
-  $$('#chart-period button').forEach(b => b.addEventListener('click', () => { $$('#chart-period button').forEach(x => x.classList.toggle('on', x === b)); state.bars = +b.dataset.n; applyRange(); }));
-  $$('#chart-overlays button').forEach(b => b.addEventListener('click', () => { b.classList.toggle('on'); state.ov[b.classList.contains('on') ? 'add' : 'delete'](b.dataset.k); drawChart(); }));
-  $$('#chart-osc button').forEach(b => b.addEventListener('click', () => { $$('#chart-osc button').forEach(x => x.classList.toggle('on', x === b)); state.osc = b.dataset.k; drawChart(); }));
-
-  function selectChart(key) {
-    if (!chartSources.some(s => s.key === key)) return;
-    state.sym = key; $('#chart-symbol').value = key; drawChart();
-  }
-  function applyRange() {
-    const src = chartSources.find(s => s.key === state.sym);
-    const n = src?.hist?.length || 0;
-    charts.forEach(c => c.timeScale().setVisibleLogicalRange({ from: Math.max(0, n - state.bars) - 0.5, to: n - 0.5 + 2 }));
-  }
-  function drawChart() {
-    charts.forEach(c => c.remove()); charts = [];
-    const src = chartSources.find(s => s.key === state.sym);
-    if (!src || !window.LightweightCharts || !src.hist?.length) { $('#chart-stats').innerHTML = '<div class="muted">차트 데이터가 없습니다.</div>'; return; }
-    const LC = window.LightweightCharts;
-    const base = {
-      autoSize: true, layout: { background: { color: 'transparent' }, textColor: MUTED, fontFamily: 'Pretendard Variable, sans-serif', fontSize: 11 },
-      grid: { vertLines: { color: GRID }, horzLines: { color: GRID } }, rightPriceScale: { borderColor: GRID, minimumWidth: 70 }, timeScale: { borderColor: GRID },
-      crosshair: { mode: LC.CrosshairMode.Normal }, localization: { locale: 'ko-KR', dateFormat: 'yyyy-MM-dd' },
-    };
-    const hist = src.hist, a = analyze(hist);
-    const T = hist.map(x => x.t);
-    const line = (arr) => arr.map((v, i) => (v == null ? { time: T[i] } : { time: T[i], value: v }));
-    const main = LC.createChart($('#chart-main'), base);
-    const candle = main.addCandlestickSeries({ upColor: UP, downColor: DOWN, borderVisible: false, wickUpColor: UP, wickDownColor: DOWN });
-    candle.setData(hist.map(x => ({ time: x.t, open: x.o, high: x.h, low: x.l, close: x.c })));
-    const vol = main.addHistogramSeries({ priceScaleId: 'vol', priceFormat: { type: 'volume' }, lastValueVisible: false, priceLineVisible: false });
-    main.priceScale('vol').applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
-    vol.setData(hist.map((x, i) => ({ time: x.t, value: x.v, color: (i && x.c < hist[i - 1].c ? DOWN : UP) + '66' })));
-    const legend = [];
-    const addLine = (chart, arr, color, title, opts = {}) => { const s = chart.addLineSeries({ color, lineWidth: 1.4, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false, ...opts }); s.setData(line(arr)); if (title) legend.push(`<span style="color:${color}">■</span> ${title}`); return s; };
-    if (a) {
-      const ser = a.series;
-      if (state.ov.has('ma5')) addLine(main, ser.ma5, '#f5b942', 'MA5');
-      if (state.ov.has('ma20')) addLine(main, ser.ma20, '#f472b6', 'MA20');
-      if (state.ov.has('ma60')) addLine(main, ser.ma60, '#34d399', 'MA60');
-      if (state.ov.has('ma120')) addLine(main, ser.ma120, '#a78bfa', 'MA120');
-      if (state.ov.has('bb')) { addLine(main, ser.bb.up, '#7dd3fc', '볼린저(20,2)', { lineStyle: 2 }); addLine(main, ser.bb.dn, '#7dd3fc', '', { lineStyle: 2 }); }
-    }
-    $('#chart-legend').innerHTML = `<b>${esc(src.name)}</b> ${legend.join(' ')}`;
-    const origin = src.stock ? naverStock(src.stock.code) : naverIdx(src.key.slice(4));
-    $('#chart-src').innerHTML = `<a class="src" href="${esc(origin)}" target="_blank" rel="noopener">${esc(src.name)} 원본 차트 ↗</a>`;
-
-    const sub = LC.createChart($('#chart-osc-pane'), { ...base, timeScale: { ...base.timeScale, visible: false } });
-    const mac = LC.createChart($('#chart-macd'), base);
-    if (a) {
-      if (state.osc === 'rsi') {
-        $('#osc-label').textContent = 'RSI (14) · 70 과매수 / 30 과매도';
-        const r = addLine(sub, a.series.rsi, '#f5b942');
-        [70, 30].forEach(p => r.createPriceLine({ price: p, color: p === 70 ? UP : DOWN, lineWidth: 1, lineStyle: 2, axisLabelVisible: true }));
-      } else {
-        $('#osc-label').textContent = '스토캐스틱 슬로우 (14, 3, 3) · 80 과매수 / 20 과매도';
-        const k = addLine(sub, a.series.stoch.k, '#f5b942'); addLine(sub, a.series.stoch.d, '#f472b6');
-        [80, 20].forEach(p => k.createPriceLine({ price: p, color: p === 80 ? UP : DOWN, lineWidth: 1, lineStyle: 2, axisLabelVisible: true }));
-      }
-      const m = a.series.macd;
-      const h = mac.addHistogramSeries({ priceLineVisible: false, lastValueVisible: false });
-      h.setData(m.hist.map((v, i) => (v == null ? { time: T[i] } : { time: T[i], value: v, color: v >= 0 ? UP + 'aa' : DOWN + 'aa' })));
-      addLine(mac, m.line, '#f5b942'); addLine(mac, m.sig, '#7dd3fc');
-    }
-    charts = [main, sub, mac];
-    let syncing = false;
-    charts.forEach(c => c.timeScale().subscribeVisibleLogicalRangeChange(r => {
-      if (syncing || !r) return; syncing = true; charts.forEach(o => o !== c && o.timeScale().setVisibleLogicalRange(r)); syncing = false;
-    }));
-    applyRange();
-    renderChartStats(src, a);
-  }
-  function renderChartStats(src, a) {
-    const last = src.hist.at(-1), prev = src.hist.at(-2);
-    const chg = prev ? (last.c / prev.c - 1) * 100 : null;
-    const s = src.stock;
-    const kv = (k, v) => `<div class="kv"><span>${k}</span><span>${v}</span></div>`;
-    const dist = m => (isNum(m) ? `<span class="${cls(a.close - m)}">${pct((a.close / m - 1) * 100)}</span>` : '-');
-    const d = last.c >= 1000 ? 0 : 2;
-    let html = `<div class="muted small">${esc(last.t)} 종가</div><div class="stat-big">${fmt(last.c, src.key.startsWith('stk') ? 0 : 2)}</div><div class="${cls(chg)}">${arrow(chg)} ${pct(chg)}</div><div style="margin:10px 0">${signalChip(a)}</div>`;
-    if (a) {
-      html += kv('5일선 이격', dist(a.ma5)) + kv('20일선 이격', dist(a.ma20)) + kv('60일선 이격', dist(a.ma60)) + kv('120일선 이격', dist(a.ma120))
-        + kv('RSI(14)', `<span class="${a.rsi > 70 ? 'up' : a.rsi < 30 ? 'down' : ''}">${fmt(a.rsi, 1)}</span>`)
-        + kv('스토캐스틱 %K/%D', `${fmt(a.stochK, 1)} / ${fmt(a.stochD, 1)}`)
-        + kv('MACD', `${a.macdUp ? '<span class="up">시그널 상회</span>' : '<span class="down">시그널 하회</span>'}${a.macdCross ? ' · 교차' : ''}`)
-        + kv('볼린저 %B', fmt(a.pctB, 0) + '%')
-        + kv('이동평균 교차', a.cross ? `${a.cross.type === 'golden' ? '<span class="up">골든크로스</span>' : '<span class="down">데드크로스</span>'} (${a.cross.ago}일 전)` : '-')
-        + kv('거래량 (20일 평균 대비)', isNum(a.volRatio) ? fmt(a.volRatio * 100, 0) + '%' : '-')
-        + kv('52주 최고 / 최저', `${fmt(s?.info?.high52 ?? src.high52 ?? a.h52, d)} / ${fmt(s?.info?.low52 ?? src.low52 ?? a.l52, d)}`);
-    }
-    if (s) html += kv('PER / PBR', `${fmt(s.info.per)} / ${fmt(s.info.pbr)}`) + kv('목표주가', s.consensus ? fmt(s.consensus.target, 0) : '-');
-    $('#chart-stats').innerHTML = html;
   }
 
   // ---------- 수급 ----------
@@ -326,95 +222,6 @@
     };
     $$('#flow-mkt button').forEach(b => b.addEventListener('click', () => { $$('#flow-mkt button').forEach(x => x.classList.toggle('on', x === b)); drawHist(b.dataset.m); }));
     drawHist('KOSPI');
-  }
-
-  // ---------- 업종·테마 ----------
-  const heat = p => { const a = Math.min(Math.abs(p || 0) / 6, 1); return p > 0 ? `rgba(240,68,82,${0.18 + 0.72 * a})` : p < 0 ? `rgba(52,133,250,${0.18 + 0.72 * a})` : 'rgba(120,130,150,.25)'; };
-  function renderSectors() {
-    const ind = [...D.industries].sort((a, b) => b.pct - a.pct);
-    $('#heatmap').innerHTML = ind.map(g => `<a class="heat" href="${esc(naverGroup('industry', g.no))}" target="_blank" rel="noopener" style="background:${heat(g.pct)}" title="${esc(g.name)} · 상승 ${g.rise} / 하락 ${g.fall} / 보합 ${g.steady}${g.leaders?.length ? '\n' + g.leaders.map(l => `${l.name} ${pct(l.pct)}`).join('\n') : ''}\n(클릭: 네이버 업종 상세)">
-      <div class="hn">${esc(g.name)}</div><div class="hp">${pct(g.pct)}</div><div class="hc">▲${g.rise} ▼${g.fall}</div></a>`).join('');
-    const block = kind => g => `<div class="leader-block"><div class="ln"><a href="${esc(naverGroup(kind, g.no))}" target="_blank" rel="noopener">${esc(g.name)} <span class="src">↗</span></a><span class="${cls(g.pct)}">${pct(g.pct)}</span></div><div class="ls">${(g.leaders || []).map(l => `<a href="${esc(naverStock(l.code))}" target="_blank" rel="noopener">${esc(l.name)}</a> <span class="${cls(l.pct)}">${pct(l.pct)}</span>`).join(' · ') || '-'}</div></div>`;
-    $('#ind-leaders').innerHTML = `<div class="col2"><div><div class="col-title">강세 업종 TOP 5</div>${ind.slice(0, 5).map(block('industry')).join('')}</div><div><div class="col-title">약세 업종 TOP 5</div>${ind.slice(-5).reverse().map(block('industry')).join('')}</div></div>`;
-    const th = [...D.themes].sort((a, b) => b.pct - a.pct);
-    $('#theme-count').textContent = `전체 ${th.length}개 테마`;
-    $('#themes').innerHTML = `<div class="col2"><div><div class="col-title">상승 테마 TOP 8</div>${th.slice(0, 8).map(block('theme')).join('')}</div><div><div class="col-title">하락 테마 TOP 5</div>${th.slice(-5).reverse().map(block('theme')).join('')}</div></div>`;
-  }
-
-  // ---------- 순위 ----------
-  function renderRank() {
-    const st = { m: 'KOSPI', t: 'mcap' };
-    const RANK_SRC = { mcap: ['sise_market_sum', '시가총액'], up: ['sise_rise', '상승'], down: ['sise_fall', '하락'], volume: ['sise_quant', '거래량'], value: ['sise_quant', '거래상위'] };
-    const draw = () => {
-      const list = D.rankings?.[st.m]?.[st.t] || [];
-      const [page, label] = RANK_SRC[st.t];
-      $('#rank-src').innerHTML = src(`https://finance.naver.com/sise/${page}.naver?sosok=${st.m === 'KOSDAQ' ? 1 : 0}`, `네이버 ${st.m === 'KOSDAQ' ? '코스닥' : '코스피'} ${label}`);
-      $('#rank-table').innerHTML = `<thead><tr><th class="l">#</th><th class="l">종목명</th><th>현재가</th><th>전일비</th><th>등락률</th><th>거래량</th><th>거래대금</th><th>시가총액</th></tr></thead><tbody>${list.map((s, i) => `<tr><td class="rank-no">${i + 1}</td><td class="l"><a href="https://m.stock.naver.com/domestic/stock/${esc(s.code)}/total" target="_blank" rel="noopener">${esc(s.name)}</a> <span class="muted small">${esc(s.code)}</span></td><td>${fmt(s.price, 0)}</td><td class="${cls(s.change)}">${arrow(s.change)} ${fmt(Math.abs(s.change ?? NaN), 0)}</td><td class="${cls(s.pct)}">${pct(s.pct)}${s.limit ? ' <span class="signal ' + (s.pct > 0 ? 'buy' : 'sell') + '">' + (s.pct > 0 ? '상한' : '하한') + '</span>' : ''}</td><td>${fmt(s.volume, 0)}</td><td>${esc(s.value || '-')}</td><td>${esc(s.mcap || '-')}</td></tr>`).join('') || '<tr><td colspan="8" class="empty">데이터 없음</td></tr>'}</tbody>`;
-    };
-    $$('#rank-mkt button').forEach(b => b.addEventListener('click', () => { $$('#rank-mkt button').forEach(x => x.classList.toggle('on', x === b)); st.m = b.dataset.m; draw(); }));
-    $$('#rank-type button').forEach(b => b.addEventListener('click', () => { $$('#rank-type button').forEach(x => x.classList.toggle('on', x === b)); st.t = b.dataset.t; draw(); }));
-    draw();
-  }
-
-  // ---------- 관심종목 ----------
-  function renderWatch() {
-    const rows = D.watch.map(s => {
-      const a = analyze(s.hist);
-      const pos = isNum(s.info.high52) && s.info.high52 > s.info.low52 ? (s.price - s.info.low52) / (s.info.high52 - s.info.low52) * 100 : null;
-      const upside = s.consensus?.target && s.price ? (s.consensus.target / s.price - 1) * 100 : null;
-      const f = s.flows?.[0] || {};
-      return { s, a, pos, upside, f };
-    });
-    const cols = [
-      ['종목', r => r.s.name, r => `<b>${esc(r.s.name)}</b> <span class="muted small">${esc(r.s.code)}</span> ${src(naverStock(r.s.code), '')}`, 'l'],
-      ['현재가', r => r.s.price, r => fmt(r.s.price, 0)],
-      ['등락률', r => r.s.pct, r => `<span class="${cls(r.s.pct)}">${pct(r.s.pct)}</span>`],
-      ['시가총액', r => parseKrw(r.s.info.mcap), r => esc(r.s.info.mcap ? r.s.info.mcap + '원' : '-')],
-      ['PER', r => r.s.info.per, r => fmt(r.s.info.per)],
-      ['추정PER', r => r.s.info.cnsPer, r => fmt(r.s.info.cnsPer)],
-      ['PBR', r => r.s.info.pbr, r => fmt(r.s.info.pbr)],
-      ['배당률', r => r.s.info.divYield, r => (isNum(r.s.info.divYield) ? fmt(r.s.info.divYield) + '%' : '-')],
-      ['외인소진', r => r.s.info.foreignRate, r => (isNum(r.s.info.foreignRate) ? fmt(r.s.info.foreignRate) + '%' : '-')],
-      ['52주 위치', r => r.pos, r => (isNum(r.pos) ? `<span class="pos52" title="${fmt(r.pos, 0)}%"><i style="left:${r.pos}%"></i></span> ${fmt(r.pos, 0)}%` : '-')],
-      ['목표가', r => r.s.consensus?.target, r => fmt(r.s.consensus?.target, 0)],
-      ['상승여력', r => r.upside, r => `<span class="${cls(r.upside)}">${pct(r.upside, 1)}</span>`],
-      ['투자의견', r => r.s.consensus?.opinion, r => (isNum(r.s.consensus?.opinion) ? `${fmt(r.s.consensus.opinion, 1)} <span class="muted small">${opinionLabel(r.s.consensus.opinion)}</span>` : '-')],
-      ['RSI', r => r.a?.rsi, r => `<span class="${r.a?.rsi > 70 ? 'up' : r.a?.rsi < 30 ? 'down' : ''}">${fmt(r.a?.rsi, 1)}</span>`],
-      ['20일선', r => (r.a ? r.a.close / r.a.ma20 - 1 : null), r => (r.a?.ma20 ? `<span class="${cls(r.a.close - r.a.ma20)}">${pct((r.a.close / r.a.ma20 - 1) * 100, 1)}</span>` : '-')],
-      ['MACD', r => (r.a ? (r.a.macdUp ? 1 : -1) : null), r => (r.a ? (r.a.macdUp ? '<span class="up">▲ 상회</span>' : '<span class="down">▼ 하회</span>') : '-')],
-      ['외국인(주)', r => r.f.foreign, r => `<span class="${cls(r.f.foreign)}">${fmtS(r.f.foreign, 0)}</span>`],
-      ['기관(주)', r => r.f.institution, r => `<span class="${cls(r.f.institution)}">${fmtS(r.f.institution, 0)}</span>`],
-      ['시그널', r => r.a?.score, r => signalChip(r.a)],
-    ];
-    const st = { col: 3, asc: false };
-    const draw = () => {
-      const [, key] = cols[st.col];
-      const sorted = [...rows].sort((x, y) => { const a = key(x), b = key(y); if (a == null) return 1; if (b == null) return -1; return (a > b ? 1 : a < b ? -1 : 0) * (st.asc ? 1 : -1); });
-      $('#watch-table').innerHTML = `<thead><tr>${cols.map((c, i) => `<th class="${c[3] || ''} ${i === st.col ? 'sorted' + (st.asc ? ' asc' : '') : ''}" data-i="${i}">${c[0]}</th>`).join('')}</tr></thead>
-        <tbody>${sorted.map(r => `<tr class="clickable" data-code="${esc(r.s.code)}">${cols.map(c => `<td class="${c[3] || ''}">${c[2](r)}</td>`).join('')}</tr>`).join('')}</tbody>`;
-      $$('#watch-table th').forEach(th => th.addEventListener('click', () => { const i = +th.dataset.i; st.asc = st.col === i ? !st.asc : false; st.col = i; draw(); }));
-      $$('#watch-table tbody tr').forEach(tr => tr.addEventListener('click', noLink(() => { $$('#watch-table tr.sel').forEach(x => x.classList.remove('sel')); tr.classList.add('sel'); showDetail(tr.dataset.code); })));
-    };
-    draw();
-    $('#us-stocks').innerHTML = D.us.map(s => `<a class="tile" href="https://m.stock.naver.com/worldstock/stock/${esc(s.code)}/total" target="_blank" rel="noopener"><div class="name"><span>${esc(s.name)}</span><span>${esc(s.symbol)}</span></div><div class="price">$${fmt(s.price)}</div><div class="chg ${cls(s.pct)}">${arrow(s.pct)} ${fmt(Math.abs(s.change ?? NaN))} (${pct(s.pct)})</div></a>`).join('');
-  }
-  const opinionLabel = v => (v >= 4.5 ? '강력매수' : v >= 3.5 ? '매수' : v >= 2.5 ? '중립' : v >= 1.5 ? '매도' : '강력매도');
-  function parseKrw(s) { if (!s) return null; let t = 0; const jo = /([\d,]+)조/.exec(s), eok = /([\d,]+)억/.exec(s); if (jo) t += +jo[1].replace(/,/g, '') * 1e4; if (eok) t += +eok[1].replace(/,/g, ''); return t || null; }
-
-  function showDetail(code) {
-    const s = D.watch.find(x => x.code === code); if (!s) return;
-    const el = $('#stock-detail'); el.hidden = false;
-    const f = s.finance;
-    const finTable = f ? `<div class="small" style="margin-bottom:6px">${src(`https://m.stock.naver.com/domestic/stock/${encodeURIComponent(s.code)}/finance/quarter`, '네이버 분기 재무')} ${src(`https://finance.naver.com/research/company_list.naver?searchType=itemCode&itemCode=${encodeURIComponent(s.code)}`, '네이버 종목 리포트')} ${src(`https://m.stock.naver.com/domestic/stock/${encodeURIComponent(s.code)}/news`, '네이버 종목 뉴스')}</div><div class="table-wrap"><table class="tbl"><thead><tr><th class="l">분기 실적 (억원, %)</th>${f.cols.map(c => `<th>${esc(c.title)}${c.consensus ? ' <span class="badge">예상</span>' : ''}</th>`).join('')}</tr></thead><tbody>${f.rows.map(r => `<tr><td class="l">${esc(r.title)}</td>${r.values.map(v => { const n = parseFloat(String(v ?? '').replace(/,/g, '')); return `<td class="${/이익|EPS|ROE/.test(r.title) && n < 0 ? 'down' : ''}">${esc(v ?? '-')}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div>` : '<div class="muted">재무 데이터 없음</div>';
-    const flows = s.flows?.length ? `<table class="tbl"><thead><tr><th class="l">일자</th><th>종가</th><th>외국인</th><th>기관</th><th>개인</th><th>외인보유</th></tr></thead><tbody>${s.flows.map(x => `<tr><td class="l">${esc(x.date)}</td><td>${fmt(x.close, 0)}</td><td class="${cls(x.foreign)}">${fmtS(x.foreign, 0)}</td><td class="${cls(x.institution)}">${fmtS(x.institution, 0)}</td><td class="${cls(x.individual)}">${fmtS(x.individual, 0)}</td><td>${fmt(x.foreignHold)}%</td></tr>`).join('')}</tbody></table>` : '';
-    el.innerHTML = `<div class="detail-head"><div><h3 style="margin:0">${esc(s.name)} <span class="muted small">${esc(s.code)} · ${esc(s.market)}</span></h3>
-      <div class="small muted">EPS ${fmt(s.info.eps, 0)}원 · BPS ${fmt(s.info.bps, 0)}원 · 주당배당금 ${fmt(s.info.dps, 0)}원 · 거래대금 ${esc(s.info.tradingValue || '-')}</div></div>
-      <div><button class="btn" id="go-chart">차트 분석 보기</button> <a class="btn" href="https://m.stock.naver.com/domestic/stock/${esc(s.code)}/total" target="_blank" rel="noopener">네이버 증권 ↗</a></div></div>
-      <div class="detail-grid"><div>${finTable}<h3 style="margin-top:16px">최근 투자자별 순매수 (주)</h3>${flows}</div>
-      <div><h3>증권사 리포트</h3><div class="research">${s.research.map(r => `<a href="${esc(safeUrl(r.url))}" target="_blank" rel="noopener">${txt(r.title)}<div class="small muted">${esc(r.broker)} · ${esc(r.date)}</div></a>`).join('') || '<div class="muted">최근 리포트 없음</div>'}</div>
-      <h3 style="margin-top:16px">최신 뉴스</h3><div class="research">${(D.news.stocks[s.code] || []).slice(0, 5).map(n => `<a href="${esc(safeUrl(n.url))}" target="_blank" rel="noopener">${txt(n.title)}<div class="small muted">${esc(n.press)} · ${esc(n.time)}</div></a>`).join('')}</div></div></div>`;
-    $('#go-chart').addEventListener('click', () => { selectChart('stk:' + s.code); location.hash = '#chart'; });
-    el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
 
   // ---------- 거시지표 ----------
@@ -552,6 +359,5 @@
   run('fx', () => renderMiniList($('#fx'), D.markets.fx || []));
   run('bonds', () => renderMiniList($('#bonds'), D.markets.bonds || [], 3));
   run('commodities', () => renderMiniList($('#commodities'), D.markets.commodities || []));
-  run('chart', drawChart); run('flow', renderFlow); run('sectors', renderSectors); run('rank', renderRank);
-  run('watch', renderWatch); run('macro', renderMacro); run('news', renderNews); run('calendar', renderCalendar);
+  run('flow', renderFlow); run('macro', renderMacro); run('news', renderNews); run('calendar', renderCalendar);
 })();

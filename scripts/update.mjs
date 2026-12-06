@@ -158,12 +158,11 @@ async function stockNews(code) {
 const fmtDt = s => { s = String(s || ''); return s.length >= 12 ? `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)} ${s.slice(8, 10)}:${s.slice(10, 12)}` : s; };
 
 async function watchStock(code) {
-  const [b, integ, hist, fin] = await Promise.all([
+  const [b, integ] = await Promise.all([
     get(`https://m.stock.naver.com/api/stock/${code}/basic`),
     safe(`${code} 통합`, () => get(`https://m.stock.naver.com/api/stock/${code}/integration`)),
-    safe(`${code} 차트`, () => fchart(code, 300), []),
-    safe(`${code} 실적`, () => get(`https://m.stock.naver.com/api/stock/${code}/finance/quarter`)),
   ]);
+  const hist = [], fin = null;
   const dir = dirOf(b.compareToPreviousPrice);
   const inf = Object.fromEntries((integ?.totalInfos || []).map(x => [x.code, x.value]));
   let finance = null;
@@ -399,16 +398,8 @@ async function main() {
 
   console.log('[3/8] 관심종목');
   const watch = (await mapLimit(cfg.watchlist, 4, c => safe(`종목 ${c}`, () => watchStock(c)))).filter(Boolean);
-  const us = (await mapLimit(cfg.usStocks, 4, c => safe(`미국종목 ${c}`, () => usStock(c)))).filter(Boolean);
-
-  console.log('[4/8] 업종·테마·순위');
-  const industries = await safe('업종', () => groups('industry'), []);
-  const themes = await safe('테마', () => groups('theme'), []);
-  const sortedInd = [...industries].sort((a, b) => b.pct - a.pct);
-  const sortedTh = [...themes].sort((a, b) => b.pct - a.pct);
-  const leaderTargets = [...sortedInd.slice(0, 5).map(g => ['industry', g]), ...sortedInd.slice(-5).map(g => ['industry', g]), ...sortedTh.slice(0, 8).map(g => ['theme', g]), ...sortedTh.slice(-5).map(g => ['theme', g])];
-  await mapLimit(leaderTargets, 4, async ([kind, g]) => { g.leaders = await safe(`${kind} ${g.name} 종목`, () => groupLeaders(kind, g.no), []); });
-  const rank = await rankings();
+  // 미국종목·업종·테마·순위는 화면에서 제외되어 수집하지 않음
+  const us = [], industries = [], themes = [], rank = {};
 
   console.log('[5/8] 뉴스');
   const news = { main: await safe('주요뉴스', () => newsList('mainnews'), []), flash: await safe('속보', () => newsList('flashnews'), []), rank: await safe('많이 본 뉴스', () => newsList('ranknews'), []), sectors: [], stocks: {} };
