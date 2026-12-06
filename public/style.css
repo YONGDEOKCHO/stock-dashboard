@@ -219,7 +219,7 @@ select { min-width: 200px; }
 .ev { font-size: 11px; line-height: 1.35; padding: 1px 5px; margin-bottom: 2px; border-radius: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-left: 3px solid; background: rgba(255, 255, 255, .03); }
 .ev.more { border: 0; color: var(--muted); background: none; }
 .t-econ { border-color: #f5b942; } .t-earnings { border-color: #a78bfa; } .t-dividend { border-color: #34d399; }
-.t-derivative { border-color: #f472b6; } .t-holiday { border-color: #94a3b8; } .t-custom, .t-meeting { border-color: #22d3ee; }
+.t-derivative { border-color: #f472b6; } .t-treasury { border-color: #fb923c; } .t-holiday { border-color: #94a3b8; } .t-custom, .t-meeting { border-color: #22d3ee; }
 .ev.imp { font-weight: 700; }
 .cal-detail { background: var(--panel-2); border-radius: 10px; padding: 14px; max-height: 720px; overflow-y: auto; }
 .cal-detail h4 { margin: 0 0 10px; font-size: 15px; }

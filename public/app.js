@@ -291,9 +291,9 @@
 
   // ---------- 달력 ----------
   function renderCalendar() {
-    const TYPES = [['econ-imp', '중요 경제지표'], ['econ', '전체 경제지표'], ['earnings', '실적발표'], ['dividend', '배당'], ['derivative', '만기일'], ['holiday', '휴장'], ['custom', '사용자 일정']];
+    const TYPES = [['econ-imp', '중요 경제지표'], ['econ', '전체 경제지표'], ['treasury', '미 국채 입찰'], ['earnings', '실적발표'], ['dividend', '배당'], ['derivative', '만기일'], ['holiday', '휴장'], ['custom', '사용자 일정']];
     const COUNTRIES = ['한국', '미국', '중국', '일본', '유로존'];
-    const on = new Set(['econ-imp', 'earnings', 'dividend', 'derivative', 'holiday', 'custom', ...COUNTRIES]);
+    const on = new Set(['econ-imp', 'treasury', 'earnings', 'dividend', 'derivative', 'holiday', 'custom', ...COUNTRIES]);
     const all = D.calendar?.events || [];
     const today = kstToday();
     const st = { y: +today.slice(0, 4), m: +today.slice(5, 7) - 1, sel: today };
@@ -341,7 +341,7 @@
         ${e.actual || e.consensus || e.previous ? `<div class="cv">${e.actual ? `<span>실제 <b>${esc(e.actual)}</b></span>` : ''}${e.consensus ? `<span>예상 ${esc(e.consensus)}</span>` : ''}${e.previous ? `<span class="muted">이전 ${esc(e.previous)}</span>` : ''}</div>` : ''}</div>`).join('') || '<div class="muted">선택한 조건의 일정이 없습니다.</div>');
     };
     function evSource(e) {
-      if (e.type === 'econ' && e.source === 'nasdaq') return src(`https://www.nasdaq.com/market-activity/economic-calendar`, 'Nasdaq');
+      if ((e.type === 'econ' || e.type === 'treasury') && e.source === 'nasdaq') return src(`https://www.nasdaq.com/market-activity/economic-calendar`, 'Nasdaq');
       if (e.type === 'earnings' && e.symbol) return src(`https://www.nasdaq.com/market-activity/stocks/${encodeURIComponent(e.symbol.toLowerCase())}/earnings`, `Nasdaq ${e.symbol}`);
       if (e.type === 'dividend' && e.symbol) return src(`https://www.nasdaq.com/market-activity/stocks/${encodeURIComponent(e.symbol.toLowerCase())}/dividend-history`, `Nasdaq ${e.symbol}`);
       if (e.type === 'custom') return '<span class="muted">사용자 입력 (config.json)</span>';

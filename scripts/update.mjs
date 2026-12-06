@@ -268,7 +268,7 @@ const shiftYear = d => `${+d.slice(0, 4) - 1}${d.slice(4)}`;
 // ---------- 일정(달력) ----------
 const NASDAQ_HEADERS = { referer: 'https://www.nasdaq.com/' };
 const COUNTRY_KO = { 'United States': '미국', 'South Korea': '한국', China: '중국', Japan: '일본', 'Euro Area': '유로존' };
-const US_KEY = /CPI|PPI|Nonfarm|Non-Farm|Unemployment Rate|Fed |FOMC|Interest Rate|GDP|Retail Sales|ISM|PCE|Jobless Claims|Michigan|Industrial Production|Housing Starts|JOLTS|Powell|Durable Goods|Consumer Confidence|Beige Book/i;
+const US_KEY = /Note Auction|Bond Auction|TIPS Auction|CPI|PPI|Nonfarm|Non-Farm|Unemployment Rate|Fed |FOMC|Interest Rate|GDP|Retail Sales|ISM|PCE|Jobless Claims|Michigan|Industrial Production|Housing Starts|JOLTS|Powell|Durable Goods|Consumer Confidence|Beige Book/i;
 const OTHER_KEY = /Interest Rate|Inflation|CPI|GDP|PMI|Unemployment|Trade Balance|Exports|Retail Sales|Industrial Production/i;
 
 // Nasdaq 일정의 'gmt' 필드는 실제로 미국 동부시간(ET) → KST 로 변환
@@ -287,7 +287,7 @@ function etToKst(dateStr, et) {
   return { date: k.toISOString().slice(0, 10), time: k.toISOString().slice(11, 16) };
 }
 const TITLE_KO = [
-  [/Fed Interest Rate Decision/i, 'FOMC 기준금리 결정'], [/FOMC Minutes/i, 'FOMC 의사록'], [/FOMC Economic Projections/i, 'FOMC 경제전망'], [/Fed Chair Powell Speech/i, '파월 의장 연설'],
+  [/Fed Interest Rate Decision/i, 'FOMC 기준금리 결정'], [/FOMC Minutes/i, 'FOMC 의사록'], [/FOMC Economic Projections/i, 'FOMC 경제전망'], [/FOMC Statement/i, 'FOMC 성명서'], [/FOMC Press Conference/i, 'FOMC 기자회견 (파월 의장)'], [/Fed Chair Powell Speech/i, '파월 의장 연설'],
   [/BoK Interest Rate Decision/i, '한국은행 기준금리 결정'], [/BoJ Interest Rate Decision/i, '일본은행 금리 결정'], [/ECB Interest Rate Decision/i, 'ECB 금리 결정'], [/Loan Prime Rate/i, 'LPR 대출우대금리'],
   [/Non ?Farm Payrolls/i, '비농업 고용'], [/Initial Jobless Claims/i, '신규 실업수당 청구'], [/Continuing Jobless Claims/i, '연속 실업수당 청구'], [/Unemployment Rate/i, '실업률'], [/JOLTs Job Openings/i, 'JOLTS 구인건수'],
   [/Core PCE Price Index/i, '근원 PCE 물가'], [/PCE Price Index/i, 'PCE 물가'], [/Core Inflation Rate/i, '근원 물가상승률'], [/Inflation Rate/i, '물가상승률'], [/Core PPI/i, '근원 PPI'], [/PPI/i, '생산자물가 PPI'], [/Core CPI/i, '근원 CPI'], [/CPI/i, 'CPI'],
@@ -297,8 +297,11 @@ const TITLE_KO = [
   [/Interest Rate Decision/i, '기준금리 결정'], [/Trade Balance/i, '무역수지'], [/Exports/i, '수출'], [/Imports/i, '수입'], [/Business Confidence/i, '기업경기실사'], [/Current Account/i, '경상수지'],
 ];
 const toKo = s => { for (const [re, ko] of TITLE_KO) if (re.test(s)) return s.replace(re, ko); return s; };
-const HIGH_IMPORTANCE = /Interest Rate Decision|Non ?Farm Payrolls$|^CPI$|^Core CPI$|^CPI YoY|Inflation Rate YoY|Core PCE Price Index YoY|GDP Growth Rate|FOMC Minutes|FOMC Economic Projections|Fed Chair Powell|^Exports YoY|^Unemployment Rate$|^Retail Sales MoM$|ISM Manufacturing PMI$/i;
-const SKIP_EVENTS = /FOMC Member|Fed .* Speech|Fed (Governor|President)|Bill Auction|Note Auction|Bond Auction|API Crude|EIA |Baker Hughes|MBA |Redbook/i;
+const HIGH_IMPORTANCE = /Interest Rate Decision|Non ?Farm Payrolls$|^CPI$|^Core CPI$|^CPI YoY|Inflation Rate YoY|Core PCE Price Index YoY|GDP Growth Rate|FOMC Minutes|FOMC Economic Projections|FOMC Statement|FOMC Press Conference|Fed Chair Powell|^Exports YoY|^Unemployment Rate$|^Retail Sales MoM$|ISM Manufacturing PMI$/i;
+const SKIP_EVENTS = /FOMC Member|Fed .* Speech|Fed (Governor|President)|Bill Auction|API Crude|EIA |Baker Hughes|MBA |Redbook/i;
+// 미 국채 입찰 (단기 Bill 제외, Note·Bond·TIPS). 10년·30년물은 중요 표시
+const TREASURY = /(\d+)-Year (Note|Bond|TIPS) Auction/i;
+const treasuryTitle = name => { const m = TREASURY.exec(name); return m[2].toUpperCase() === 'TIPS' ? `미 물가연동국채(TIPS) ${m[1]}년물 입찰` : `미 국채 ${m[1]}년물 입찰`; };
 const clean = s => (s == null ? '' : String(s).replace(/&nbsp;/g, '').trim());
 
 async function nasdaqDay(dateStr, weekday, usSymbols, divWatch) {
@@ -310,6 +313,10 @@ async function nasdaqDay(dateStr, weekday, usSymbols, divWatch) {
     if (country === '미국' ? !US_KEY.test(r.eventName) : country !== '한국' && !OTHER_KEY.test(r.eventName)) continue;
     const { date, time } = etToKst(dateStr, r.gmt);
     const name = clean(r.eventName);
+    if (country === '미국' && TREASURY.test(name)) {
+      events.push({ date, time, type: 'treasury', country, title: treasuryTitle(name), orig: name, imp: /^(10|30)-Year/.test(name) ? 2 : 1, actual: clean(r.actual), consensus: clean(r.consensus), previous: clean(r.previous) });
+      continue;
+    }
     events.push({ date, time, type: 'econ', country, title: toKo(name), orig: name, imp: HIGH_IMPORTANCE.test(name) ? 2 : 1, actual: clean(r.actual), consensus: clean(r.consensus), previous: clean(r.previous) });
   }
   if (!weekday) return events;
