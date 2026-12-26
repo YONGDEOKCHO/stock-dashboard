@@ -23,6 +23,7 @@
 
 ## 데이터 출처
 - 네이버 비공식 API: m.stock.naver.com/api/index·stock·news, fchart.stock.naver.com(EUC-KR XML), api.stock.naver.com(해외지수), m.stock.naver.com/front-api/marketIndex(환율·채권·원자재).
+- Yahoo Finance 비공식 API(query1.finance.yahoo.com/v8/finance/chart): 브렌트유를 뺀 원자재 7종의 가격·등락·일별 시세. 네이버가 이 품목들의 등락과 일별 시세를 로그인 사용자에게만 제공해서(HTTP 401) 대체함. 실패하면 네이버 현재가만 표시.
 - FRED: GitHub 서버에서는 CSV 주소가 응답하지 않음. 그래서 Secrets의 `FRED_API_KEY`로 공식 API 사용. 실패하면 이전 값을 stale로 표시(PREV_DATA_URL에서 가져옴). 로컬은 키 없이 CSV로 동작.
 - Nasdaq API(경제지표·실적·배당 일정): `gmt` 필드는 실제로 미 동부시간. etToKst로 변환(서머타임 +13, 아니면 +14). 가끔 하루씩 403.
 - 달력: FOMC 성명서·기자회견은 중요 표시. 미 국채 입찰(10·30년물 중요) 포함. Fed 위원 연설, Bill 입찰, EIA 등은 제외.

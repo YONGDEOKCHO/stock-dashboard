@@ -115,19 +115,33 @@ async function foreignIndex([code, name]) {
 const MARKET_ITEMS = {
   fx: [['exchange', 'FX_USDKRW', '원/달러'], ['exchange', 'FX_JPYKRW', '원/엔(100엔)'], ['exchange', 'FX_EURKRW', '원/유로'], ['exchange', 'FX_CNYKRW', '원/위안'], ['exchangeWorld', 'USDJPY', '달러/엔'], ['exchangeWorld', 'EURUSD', '유로/달러']],
   bonds: [['bond', 'KR1YT=RR', '한국 1년'], ['bond', 'KR3YT=RR', '한국 3년'], ['bond', 'KR10YT=RR', '한국 10년'], ['bond', 'US2YT=RR', '미국 2년'], ['bond', 'US10YT=RR', '미국 10년'], ['bond', 'US30YT=RR', '미국 30년'], ['bond', 'JP10YT=RR', '일본 10년']],
-  commodities: [['energy', 'CLcv1', 'WTI'], ['energy', 'LCOcv1', '브렌트유'], ['energy', 'NGcv1', '천연가스'], ['metals', 'GCcv1', '금'], ['metals', 'SIcv1', '은'], ['metals', 'HGcv1', '구리'], ['agricultural', 'Wcv1', '소맥'], ['agricultural', 'Ccv1', '옥수수']],
+  commodities: [['energy', 'CLcv1', 'WTI', 'CL=F'], ['energy', 'LCOcv1', '브렌트유'], ['energy', 'NGcv1', '천연가스', 'NG=F'], ['metals', 'GCcv1', '금', 'GC=F'], ['metals', 'SIcv1', '은', 'SI=F'], ['metals', 'HGcv1', '구리', 'HG=F'], ['agricultural', 'Wcv1', '소맥', 'ZW=F'], ['agricultural', 'Ccv1', '옥수수', 'ZC=F']],
 };
-async function marketItem([category, code, label]) {
+// 네이버는 미국 거래소(NYMEX·COMEX·CBOT) 원자재의 등락·일별 시세를 로그인 사용자에게만 제공 → Yahoo Finance 사용
+async function yahooFuture(symbol) {
+  const j = await get(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=3mo&interval=1d`, { referer: 'https://finance.yahoo.com/' });
+  const r = j.chart?.result?.[0], m = r?.meta;
+  if (num(m?.regularMarketPrice) === null) throw new Error('시세 없음');
+  const closes = r.indicators?.quote?.[0]?.close || [];
+  const hist = (r.timestamp || []).map((t, i) => ({ t: new Date((t + (m.gmtoffset || 0)) * 1000).toISOString().slice(0, 10), c: closes[i] })).filter(x => x.c != null).slice(-60);
+  const price = m.regularMarketPrice;
+  const pct = num(m.regularMarketChangePercent); // 월물 교체기에는 hist가 이전 월물 값이라 hist로 계산하면 안 됨
+  const round = (v, d) => (v === null ? null : +v.toFixed(d));
+  return { price, change: round(pct === null ? null : price - price / (1 + pct / 100), 4), pct: round(pct, 2), dir: Math.sign(pct || 0), time: new Date(m.regularMarketTime * 1000).toISOString(), hist };
+}
+async function marketItem([category, code, label, yahoo]) {
   const q = `category=${category}&reutersCode=${encodeURIComponent(code)}`;
   const [d, p] = await Promise.all([
     get(`https://m.stock.naver.com/front-api/marketIndex/productDetail?${q}`),
-    safe(`${code} 시세`, () => get(`https://m.stock.naver.com/front-api/marketIndex/prices?${q}&page=1&pageSize=60`)),
+    safe(`${code} 시세`, () => (yahoo ? yahooFuture(yahoo) : get(`https://m.stock.naver.com/front-api/marketIndex/prices?${q}&page=1&pageSize=60`))),
   ]);
   if (!d.isSuccess) throw new Error(d.message || 'fail');
   const r = d.result;
+  const unit = r.unit || r.currencyType?.name || '';
+  if (yahoo && p) return { id: code, name: label, fullName: r.name, ...p, unit };
   const dir = dirOf(r.fluctuationsType);
   const hist = (p?.result || []).map(x => ({ t: String(x.localTradedAt).slice(0, 10), c: num(x.closePrice) })).reverse();
-  return { id: code, name: label, fullName: r.name, price: num(r.closePrice), change: signed(r.fluctuations, dir), pct: signed(r.fluctuationsRatio, dir), dir, time: r.localTradedAt, unit: r.unit || r.currencyType?.name || '', hist };
+  return { id: code, name: label, fullName: r.name, price: num(r.closePrice), change: signed(r.fluctuations, dir), pct: signed(r.fluctuationsRatio, dir), dir, time: r.localTradedAt, unit, hist };
 }
 
 // ---------- 종목 ----------
